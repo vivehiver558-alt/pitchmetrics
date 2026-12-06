@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/pitchmetrics/',
     plugins: [
       react(),
       tailwindcss(),
@@ -19,7 +20,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/',
+          id: '/pitchmetrics/',
           name: 'PitchMetrics 棒球投手生物力學分析系統',
           short_name: 'PitchMetrics',
           description:
@@ -27,8 +28,8 @@ export default defineConfig(() => {
           theme_color: '#070a12',
           background_color: '#070a12',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: '/pitchmetrics/',
+          scope: '/pitchmetrics/',
           icons: [
             {
               src: '/pwa-192x192.png',

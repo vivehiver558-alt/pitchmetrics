@@ -32,7 +32,7 @@ async function loadScript(src: string): Promise<void> {
 }
 
 async function fetchPythonFile(name: string): Promise<string> {
-  const resp = await fetch(`/${name}.py`);
+  const resp = await fetch(`${import.meta.env.BASE_URL}${name}.py`);
   if (!resp.ok) {
     throw new Error(`無法載入 Python 腳本: ${name}.py (${resp.status})`);
   }

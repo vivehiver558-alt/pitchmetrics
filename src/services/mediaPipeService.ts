@@ -82,9 +82,9 @@ async function getVisionAndModel(
       onProgress?.(`載入 ${model} 骨架姿態模型檔案…`);
       pending = (async () => {
         const modelCandidates = [
-          `/models/pose_landmarker_${model}.task`,
+          `${import.meta.env.BASE_URL}models/pose_landmarker_${model}.task`,
           `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${model}/float16/latest/pose_landmarker_${model}.task`,
-          `/models/pose_landmarker_full.task`,
+          `${import.meta.env.BASE_URL}models/pose_landmarker_full.task`,
           `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task`,
         ];
 
