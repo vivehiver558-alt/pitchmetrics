@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "Team": {
+      "title": "Team",
+      "description": "Baseball team workspace identified by a 6-character alphanumeric invite code",
+      "type": "object",
+      "properties": {
+        "team_code": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric invite code",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "team_name": {
+          "type": "string",
+          "description": "Display name of the baseball team",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "coach_uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the coach who created the team",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "coach_name": {
+          "type": "string",
+          "description": "Display name of the coach",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["team_code", "team_name", "coach_uid", "coach_name", "created_at"]
+    },
+    "PitchRecord": {
+      "title": "PitchRecord",
+      "description": "Compact biomechanics summary & injury risk assessment synced from athlete device (no video or raw frames)",
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "type": "string",
+          "description": "Unique record identifier",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "team_code": {
+          "type": "string",
+          "description": "Associated 6-character team invite code",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "coach_uid": {
+          "type": "string",
+          "description": "Coach UID derived from the team document",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "athlete_uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the uploader",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pitcher_name": {
+          "type": "string",
+          "description": "Pitcher display name or jersey number",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "handedness": {
+          "type": "string",
+          "enum": ["R", "L"],
+          "maxLength": 1
+        },
+        "pitch_type": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "camera_role": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "ball_speed_kph": {
+          "type": "number"
+        },
+        "peak_elbow_varus_torque_Nm": {
+          "type": "number"
+        },
+        "peak_elbow_medial_force_N": {
+          "type": "number"
+        },
+        "peak_hand_speed_m_s": {
+          "type": "number"
+        },
+        "stride_pct_height": {
+          "type": "number"
+        },
+        "hip_shoulder_sep_at_mer_deg": {
+          "type": "number"
+        },
+        "shoulder_abduction_at_fc_deg": {
+          "type": "number"
+        },
+        "dynamic_mer_deg": {
+          "type": "number"
+        },
+        "overall": {
+          "type": "string",
+          "enum": ["normal", "watch", "alert", "high", "info", "n/a"],
+          "maxLength": 10
+        },
+        "flagged": {
+          "type": "array",
+          "description": "List of flagged risk metric keys (max 20)"
+        },
+        "flagged_summaries": {
+          "type": "array",
+          "description": "Human-readable descriptions of flagged items and rules (max 20)"
+        },
+        "analyzed_at": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "pose_packet": {
+          "type": "object",
+          "$ref": "#/entities/PosePacket",
+          "description": "Compact bounded 17-joint pose sequence and athlete anthropometry enabling coach-side skeleton reconstruction and inverse dynamics recalculation"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "record_id",
+        "team_code",
+        "coach_uid",
+        "athlete_uid",
+        "pitcher_name",
+        "handedness",
+        "overall",
+        "flagged",
+        "flagged_summaries",
+        "analyzed_at",
+        "created_at"
+      ]
+    },
+    "PosePacket": {
+      "title": "PosePacket",
+      "description": "Bounded pose packet transmitted from athlete device to reconstruct 2D skeleton and rerun inverse dynamics on coach device",
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["pm_pose_v1"],
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "fps": { "type": "number" },
+        "orig_fps": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "height_cm": { "type": "number" },
+        "weight_kg": { "type": "number" },
+        "upper_arm_cm": { "type": "number" },
+        "forearm_cm": { "type": "number" },
+        "age": { "type": "number" },
+        "n_frames": { "type": "number" },
+        "fc_ms": { "type": "number" },
+        "mer_ms": { "type": "number" },
+        "br_ms": { "type": "number" },
+        "calibration_factor": { "type": "number" },
+        "t_ms_list": {
+          "type": "array",
+          "description": "Timestamps in milliseconds per frame (15 to 180 frames)"
+        },
+        "frame_rows": {
+          "type": "array",
+          "description": "Compact serialized 17-joint coordinate rows per frame (15 to 180 frames)"
+        }
+      },
+      "required": [
+        "format",
+        "fps",
+        "orig_fps",
+        "width",
+        "height",
+        "height_cm",
+        "weight_kg",
+        "n_frames",
+        "fc_ms",
+        "mer_ms",
+        "br_ms",
+        "calibration_factor",
+        "t_ms_list",
+        "frame_rows"
+      ]
+    }
+  },
+  "firestore": {
+    "/teams/{teamCode}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Team directory keyed by 6-character invite code"
+    },
+    "/records/{recordId}": {
+      "schema": { "$ref": "#/entities/PitchRecord" },
+      "description": "Synced biomechanical analysis summary records linked to a team"
+    }
+  }
+}

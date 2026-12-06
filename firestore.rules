@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTeamCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidTeam(data, teamCode) {
+      return data.keys().hasAll(['team_code', 'team_name', 'coach_uid', 'coach_name', 'created_at'])
+        && data.keys().hasOnly(['team_code', 'team_name', 'coach_uid', 'coach_name', 'created_at'])
+        && isValidTeamCode(data.team_code)
+        && data.team_code == teamCode
+        && data.team_name is string && data.team_name.size() >= 1 && data.team_name.size() <= 80
+        && data.coach_uid is string && data.coach_uid.size() >= 1 && data.coach_uid.size() <= 128 && data.coach_uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.coach_name is string && data.coach_name.size() >= 1 && data.coach_name.size() <= 60
+        && data.created_at is timestamp;
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 200));
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is int || data[key] is float);
+    }
+
+    function isNum(val) {
+      return val is int || val is float;
+    }
+
+    function isValidPosePacket(pkt) {
+      return pkt is map
+        && pkt.format == 'pm_pose_v1'
+        && isNum(pkt.n_frames) && pkt.n_frames >= 15 && pkt.n_frames <= 180
+        && pkt.t_ms_list is list && pkt.t_ms_list.size() >= 15 && pkt.t_ms_list.size() <= 180
+        && pkt.frame_rows is list && pkt.frame_rows.size() >= 15 && pkt.frame_rows.size() <= 180;
+    }
+
+    function isValidRecord(data, recordId) {
+      return data.keys().hasAll([
+          'record_id',
+          'team_code',
+          'coach_uid',
+          'athlete_uid',
+          'pitcher_name',
+          'handedness',
+          'overall',
+          'flagged',
+          'flagged_summaries',
+          'analyzed_at',
+          'created_at'
+        ])
+        && data.keys().hasOnly([
+          'record_id',
+          'team_code',
+          'coach_uid',
+          'athlete_uid',
+          'pitcher_name',
+          'handedness',
+          'pitch_type',
+          'camera_role',
+          'ball_speed_kph',
+          'peak_elbow_varus_torque_Nm',
+          'peak_elbow_medial_force_N',
+          'peak_hand_speed_m_s',
+          'stride_pct_height',
+          'hip_shoulder_sep_at_mer_deg',
+          'shoulder_abduction_at_fc_deg',
+          'dynamic_mer_deg',
+          'overall',
+          'flagged',
+          'flagged_summaries',
+          'analyzed_at',
+          'pose_packet',
+          'created_at'
+        ])
+        && isValidId(data.record_id)
+        && data.record_id == recordId
+        && isValidTeamCode(data.team_code)
+        && data.coach_uid is string && data.coach_uid.size() >= 1 && data.coach_uid.size() <= 128 && data.coach_uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.athlete_uid is string && data.athlete_uid.size() >= 1 && data.athlete_uid.size() <= 128 && data.athlete_uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.pitcher_name is string && data.pitcher_name.size() >= 1 && data.pitcher_name.size() <= 60
+        && data.handedness is string && data.handedness.size() == 1 && data.handedness in ['R', 'L']
+        && (!('pitch_type' in data) || (data.pitch_type is string && data.pitch_type.size() <= 32))
+        && (!('camera_role' in data) || (data.camera_role is string && data.camera_role.size() <= 32))
+        && isOptionalNumber(data, 'ball_speed_kph')
+        && isOptionalNumber(data, 'peak_elbow_varus_torque_Nm')
+        && isOptionalNumber(data, 'peak_elbow_medial_force_N')
+        && isOptionalNumber(data, 'peak_hand_speed_m_s')
+        && isOptionalNumber(data, 'stride_pct_height')
+        && isOptionalNumber(data, 'hip_shoulder_sep_at_mer_deg')
+        && isOptionalNumber(data, 'shoulder_abduction_at_fc_deg')
+        && isOptionalNumber(data, 'dynamic_mer_deg')
+        && data.overall is string && data.overall.size() >= 1 && data.overall.size() <= 10 && data.overall in ['normal', 'watch', 'alert', 'high', 'info', 'n/a']
+        && isValidStringList(data.flagged, 20)
+        && isValidStringList(data.flagged_summaries, 20)
+        && data.analyzed_at is string && data.analyzed_at.size() >= 1 && data.analyzed_at.size() <= 40
+        && (!('pose_packet' in data) || isValidPosePacket(data.pose_packet))
+        && data.created_at is timestamp;
+    }
+
+    match /teams/{teamCode} {
+      // Athletes with the 6-char team invite code may verify and resolve a specific team document via get().
+      // Blanket listing of all teams is restricted strictly to teams owned by the signed-in coach.
+      allow get: if isVerifiedUser() && isValidTeamCode(teamCode);
+      allow list: if isVerifiedUser() && resource.data.coach_uid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidTeamCode(teamCode)
+        && isValidTeam(incoming(), teamCode)
+        && incoming().coach_uid == request.auth.uid
+        && incoming().created_at == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidTeamCode(teamCode)
+        && isValidTeam(incoming(), teamCode)
+        && existing().coach_uid == request.auth.uid
+        && incoming().coach_uid == existing().coach_uid
+        && incoming().team_code == existing().team_code
+        && incoming().created_at == existing().created_at
+        && incoming().diff(existing()).affectedKeys().hasOnly(['team_name']);
+
+      allow delete: if isVerifiedUser()
+        && isValidTeamCode(teamCode)
+        && existing().coach_uid == request.auth.uid;
+    }
+
+    function isLinkedToTeam(teamCode, coachUid) {
+      return exists(/databases/$(database)/documents/teams/$(teamCode))
+        && get(/databases/$(database)/documents/teams/$(teamCode)).data.coach_uid == coachUid;
+    }
+
+    match /records/{recordId} {
+      allow get: if isVerifiedUser()
+        && isValidId(recordId)
+        && (resource == null || existing().coach_uid == request.auth.uid || existing().athlete_uid == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && (resource.data.coach_uid == request.auth.uid || resource.data.athlete_uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidRecord(incoming(), recordId)
+        && incoming().athlete_uid == request.auth.uid
+        && incoming().created_at == request.time
+        && isLinkedToTeam(incoming().team_code, incoming().coach_uid);
+
+      allow update: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidRecord(incoming(), recordId)
+        && existing().athlete_uid == request.auth.uid
+        && incoming().record_id == existing().record_id
+        && incoming().team_code == existing().team_code
+        && incoming().coach_uid == existing().coach_uid
+        && incoming().athlete_uid == existing().athlete_uid
+        && incoming().created_at == existing().created_at
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'pitcher_name',
+          'handedness',
+          'pitch_type',
+          'camera_role',
+          'ball_speed_kph',
+          'peak_elbow_varus_torque_Nm',
+          'peak_elbow_medial_force_N',
+          'peak_hand_speed_m_s',
+          'stride_pct_height',
+          'hip_shoulder_sep_at_mer_deg',
+          'shoulder_abduction_at_fc_deg',
+          'dynamic_mer_deg',
+          'overall',
+          'flagged',
+          'flagged_summaries',
+          'analyzed_at',
+          'pose_packet'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(recordId)
+        && (existing().coach_uid == request.auth.uid || existing().athlete_uid == request.auth.uid);
+    }
+  }
+}

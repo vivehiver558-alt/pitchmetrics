@@ -1,0 +1,6 @@
+{
+  "name": "棒球投手單鏡頭生物力學與風險評估系統",
+  "description": "基於 Pyodide、MediaPipe Pose 與 IndexedDB 的瀏覽器端純前端棒球投手生物力學與受傷風險評估系統",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
